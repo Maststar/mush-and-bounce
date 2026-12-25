@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Mush &amp; Bounce - Playable Prototype</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#a5d6e8 url(TemplateData/village.jpg) center/cover;font-family:ui-rounded,"SF Pro Rounded","Segoe UI",system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;opacity:0;transition:opacity .45s}
+  #load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;transition:opacity .4s}
+  #logo{width:min(560px,74vw);max-height:58vh;object-fit:contain;transform-origin:50% 100%;animation:mush 1.75s infinite}
+  @keyframes mush{0%,100%{transform:scale(1)}9%,29%{transform:scale(1.10,.80)}70%{transform:scale(1)}80%{transform:translateY(-12px) scale(.97,1.04)}92%{transform:scale(1.02,.98)}}
+  .bar{width:min(340px,62vw);height:18px;border-radius:10px;background:#fff1d6;padding:6px;border:6px solid #c98b4c;box-shadow:0 5px 0 #8a5f40,0 12px 20px #2a243344}
+  .bar b{display:block;height:100%;width:4%;border-radius:6px;background:#e2563f;transition:width .2s}
+  #msg{color:#5a3a2c;background:#fff1d6;border-radius:10px;padding:6px 16px;font-weight:700;font-size:17px;text-align:center;max-width:80vw}
+  #msg:empty{display:none}
+  #turn{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;background:#2f9c98;color:#fff1d6;font-weight:700;font-size:24px;text-align:center}
+  #turn div{width:62px;height:108px;border:7px solid #fff1d6;border-radius:16px;animation:turn 2.2s ease-in-out infinite}
+  @keyframes turn{0%,20%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+  @media (orientation:portrait) and (max-width:820px){#turn{display:flex}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="-1"></canvas>
+<div id="load"><img id="logo" src="TemplateData/logo.png" alt="Mush &amp; Bounce"><div class="bar"><b id="p"></b></div><div id="msg"></div></div>
+<div id="turn"><div></div>Turn your phone sideways to play</div>
+<script src="Build/Web.loader.js?v=40c95a8f"></script>
+<script>
+  var c=document.getElementById('c'),p=document.getElementById('p'),m=document.getElementById('msg'),load=document.getElementById('load');
+  var fail=function(t){m.textContent=t;document.querySelector('.bar').style.display='none'};
+  c.addEventListener('contextmenu',function(e){e.preventDefault()});
+  // a click can arrive without any mouse movement before it; tell the game where the pointer is first
+  window.addEventListener('mousedown',function(e){c.dispatchEvent(new MouseEvent('mousemove',{clientX:e.clientX,clientY:e.clientY,bubbles:true}))},true);
+  document.addEventListener('visibilitychange',function(){if(window.unity)window.unity.SendMessage('Game','PageHidden',document.hidden?1:0)});
+  // the game data and the program are stored in parts; fetch them all together, join them, and hand the results to Unity
+  var DATA=[["Build/Web.data.part1?v=40c95a8f",9437184],["Build/Web.data.part2?v=40c95a8f",6898211]],CODE=[["Build/Web.wasm.part1?v=40c95a8f",5765175]];
+  var loadParts=function(progress){var size=function(l){return l.reduce(function(a,q){return a+q[1]},0)},got=0,total=size(DATA)+size(CODE);
+    var load=function(list){return Promise.all(list.map(function(q){return fetch(q[0]).then(function(r){if(!r.ok)throw new Error('download failed ('+r.status+')');var rd=r.body.getReader(),b=[];
+      return (function next(){return rd.read().then(function(x){if(x.done)return new Blob(b);b.push(x.value);got+=x.value.length;progress(got/total);return next()})})()})}))
+      .then(function(b){var j=new Blob(b);if(j.size!==size(list))throw new Error('download incomplete');return URL.createObjectURL(j)})};
+    return Promise.all([load(DATA),load(CODE)])};
+  if(!document.createElement('canvas').getContext('webgl2')) fail('This browser has WebGL 2 turned off. Please try current Chrome, Edge, Safari or Firefox.');
+  else loadParts(function(v){p.style.width=(4+v*76)+'%'}).then(function(urls){return createUnityInstance(c,{
+    dataUrl:urls[0],cacheControl:function(u){return urls.indexOf(u)>=0?'no-store':'must-revalidate'},frameworkUrl:"Build/Web.framework.js.unityweb?v=40c95a8f",codeUrl:urls[1],
+    streamingAssetsUrl:"StreamingAssets",companyName:"Prototype",productName:"Mush _ Bounce Prototype",productVersion:"0.1.0",
+    devicePixelRatio:Math.min(window.devicePixelRatio||1,1.75),matchWebGLToCanvasSize:true,showBanner:function(t,k){if(k==='error')fail(t);else console.warn(t)}
+  },function(v){p.style.width=(80+v*20)+'%'})}).then(function(u){window.unity=u;c.style.opacity=1;load.style.opacity=0;setTimeout(function(){load.remove()},450)}).catch(function(e){fail('Could not start the demo: '+e)});
+</script>
+</body>
+</html>
